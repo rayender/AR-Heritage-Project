@@ -290,7 +290,6 @@
     src="before.glb"
     alt="Herrera Hall - Existing"
     data-viewer-src="before.glb"
-    ar ar-modes="webxr scene-viewer quick-look"
     environment-image="legacy"
     shadow-intensity="2.2"
     shadow-softness="0.45"
@@ -317,6 +316,16 @@
     exposure="1.3"
     tone-mapping="commerce"
     style="pointer-events:none;"
+  ></model-viewer>
+
+  <!-- Dedicated AR viewer — hidden, never shown on screen, only used to activate AR -->
+  <model-viewer
+    id="mv-ar"
+    src="before-AR.glb"
+    alt="Herrera Hall - AR"
+    ar
+    ar-modes="webxr quick-look"
+    style="position:fixed; width:1px; height:1px; opacity:0; pointer-events:none; top:0; left:0; z-index:-1;"
   ></model-viewer>
 
   <!-- Compare slider -->
@@ -535,6 +544,7 @@
     const fxSweep       = document.getElementById('fxSweep');
     const fxPulse       = document.getElementById('fxPulse');
     const fxHolo        = document.getElementById('fxHolo');
+    const mvAR          = document.getElementById('mv-ar');
     const arLabel       = document.getElementById('arLabel');
     const arSessionUI   = document.getElementById('arSessionUI');
     const arBtnBefore   = document.getElementById('arBtnBefore');
@@ -579,14 +589,13 @@
       requestAnimationFrame(tick);
     }, { once: true });
 
-    // After any src swap: if it was for AR, launch AR; if exiting AR, restore viewer model
-    mvBefore.addEventListener('load', () => {
+    // mvAR load: if flagged for AR swap, activate AR
+    mvAR.addEventListener('load', () => {
       if (isSwappingForAR) {
         isSwappingForAR = false;
-        mvBefore.activateAR();
-        return;
+        isInAR = true;          // pause RAF before AR starts
+        mvAR.activateAR();
       }
-      arNote.textContent = 'Tap "View in AR" to view in AR';
     });
 
     /* ── ZOOM — wheel (desktop) ── */
@@ -724,18 +733,15 @@
 
     /* ── AR ── */
     function launchAR() {
-      if (mvBefore.canActivateAR) {
-        // Swap to AR-specific model before launching
-        const arSrc = arCurrentModel === 'after'
-          ? CONFIG.ar.after
-          : CONFIG.ar.before;
-        // Use endsWith to handle absolute vs relative URL mismatch
-        if (!mvBefore.src.endsWith(arSrc)) {
+      if (mvAR.canActivateAR) {
+        const arSrc = arCurrentModel === 'after' ? CONFIG.ar.after : CONFIG.ar.before;
+        if (!mvAR.src.endsWith(arSrc)) {
           isSwappingForAR = true;
-          mvBefore.src = arSrc;
-          // activateAR() called after load fires (see load handler below)
+          mvAR.src = arSrc;
+          // activateAR() called from mvAR load handler
         } else {
-          mvBefore.activateAR();
+          isInAR = true;
+          mvAR.activateAR();
         }
       } else {
         arLabel.textContent = 'Open on Mobile for AR';
@@ -751,15 +757,14 @@
       arCurrentModel = which;
       arBtnBefore.className = which === 'before' ? 'ab' : '';
       arBtnAfter.className  = which === 'after'  ? 'aa' : '';
-      // Set flag so load handler automatically re-enters AR after swap
       isSwappingForAR = true;
-      mvBefore.src = CONFIG.ar[which];
+      mvAR.src = CONFIG.ar[which];
       arNote.textContent = 'Switching model...';
     }
 
 
 
-    mvBefore.addEventListener('ar-status', e => {
+    mvAR.addEventListener('ar-status', e => {
       if (e.detail.status === 'session-started') {
         isInAR = true;  // pause RAF camera so AR tracking works
         arSessionUI.classList.add('ar-active');
@@ -772,7 +777,7 @@
         arCurrentModel = 'before';
         arBtnBefore.className = 'ab';
         arBtnAfter.className  = '';
-        mvBefore.src = CONFIG.viewer.before;
+        // mvBefore never changed src — no restore needed
       }
     });
 
