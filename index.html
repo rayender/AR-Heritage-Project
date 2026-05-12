@@ -729,7 +729,8 @@
         const arSrc = arCurrentModel === 'after'
           ? CONFIG.ar.after
           : CONFIG.ar.before;
-        if (mvBefore.src !== arSrc) {
+        // Use endsWith to handle absolute vs relative URL mismatch
+        if (!mvBefore.src.endsWith(arSrc)) {
           isSwappingForAR = true;
           mvBefore.src = arSrc;
           // activateAR() called after load fires (see load handler below)
@@ -750,9 +751,10 @@
       arCurrentModel = which;
       arBtnBefore.className = which === 'before' ? 'ab' : '';
       arBtnAfter.className  = which === 'after'  ? 'aa' : '';
-      // Swap to the correct AR model
+      // Set flag so load handler automatically re-enters AR after swap
+      isSwappingForAR = true;
       mvBefore.src = CONFIG.ar[which];
-      arNote.textContent = 'Loading... tap "View in AR" to re-enter';
+      arNote.textContent = 'Switching model...';
     }
 
 
